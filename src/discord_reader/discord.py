@@ -6,6 +6,8 @@ download an attachment. `config.toml` can name another class with the same metho
 """
 
 import importlib
+import json
+import mimetypes
 import time
 import urllib.parse
 from pathlib import Path
@@ -72,11 +74,18 @@ class Client:
         return self._req("GET", f"/channels/{cid}/messages/{mid}/reactions/{urllib.parse.quote(emoji)}",
                          params={"limit": 100})
 
-    def send(self, cid: str, text: str, reply_to: str | None = None) -> dict:
+    def send(self, cid: str, text: str, reply_to: str | None = None, files: list[Path] | None = None) -> dict:
+        """Post one message; `files` are uploaded as its attachments (read whole, so a 429 retry resends them)."""
         body: dict = {"content": text}
         if reply_to:  # a real reply; no allowed_mentions, so <@id>s in the text and the replied-to author still ping
             body["message_reference"] = {"message_id": reply_to, "fail_if_not_exists": False}
-        return self._req("POST", f"/channels/{cid}/messages", json=body)
+        if not files:
+            return self._req("POST", f"/channels/{cid}/messages", json=body)
+        body["attachments"] = [{"id": i, "filename": Path(f).name} for i, f in enumerate(files)]
+        parts = [(f"files[{i}]", (Path(f).name, Path(f).read_bytes(),
+                                  mimetypes.guess_type(str(f))[0] or "application/octet-stream"))
+                 for i, f in enumerate(files)]
+        return self._req("POST", f"/channels/{cid}/messages", data={"payload_json": json.dumps(body)}, files=parts)
 
     def react(self, cid: str, mid: str, emoji: str, remove: bool = False) -> None:
         """Add (or remove) the bot's own `emoji` reaction on a message. `emoji` is a unicode

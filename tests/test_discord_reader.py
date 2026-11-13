@@ -82,6 +82,27 @@ def test_send_reply_sets_message_reference(monkeypatch):
     assert seen["json"] == {"content": "plain"}
 
 
+def test_send_with_files_posts_multipart(monkeypatch, tmp_path):
+    import json
+    from discord_reader.discord import Client
+    seen = {}
+    monkeypatch.setattr(Client, "_req", lambda self, method, path, **kw: seen.update(kw) or {"id": "9"})
+    (tmp_path / "plan.pdf").write_bytes(b"%PDF-1.4")
+    Client.__new__(Client).send("1", "the plan", files=[tmp_path / "plan.pdf"])
+    assert json.loads(seen["data"]["payload_json"]) == {"content": "the plan", "attachments": [{"id": 0, "filename": "plan.pdf"}]}
+    assert seen["files"] == [("files[0]", ("plan.pdf", b"%PDF-1.4", "application/pdf"))]
+
+
+def test_send_file_from_cli(conf, fake, monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(cli, "_client", lambda c: fake)
+    (tmp_path / "a.png").write_bytes(b"png")
+    ns = lambda text, file: type("A", (), {"text": text, "reply_to": None, "file": file})()
+    cli.cmd_send(conf, ns("", [str(tmp_path / "a.png")]))  # a file alone needs no text
+    assert fake.calls[-1] == ("send_files", ["a.png"]) and fake.sent == [""]
+    with pytest.raises(SystemExit, match="no such file"):
+        cli.cmd_send(conf, ns("hi", [str(tmp_path / "missing.pdf")]))
+
+
 def test_sync_seeds_latest_then_paginates_in_order(conf, fake):
     for i in range(130):
         fake.add(KIM, f"m{i}")

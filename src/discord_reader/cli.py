@@ -86,10 +86,13 @@ def cmd_send(c: cfg.Config, args) -> None:
     """Post one message to the configured channel, under the hourly rate limit."""
     text = args.text if args.text is not None else sys.stdin.read()
     try:
+        files = getattr(args, "file", None) or []
         if getattr(args, "dry_run", False):
-            print(f"would send: {_chat(c).outgoing(text)}")
+            chat = _chat(c)
+            shown = chat.outgoing(text) if text.strip() or not files else ""
+            print(f"would send: {shown}" + "".join(f"\n  + {f}" for f in chat.uploads(files)))
             return
-        mid = _chat(c).send(text, reply_to=_id(args.reply_to))
+        mid = _chat(c).send(text, reply_to=_id(args.reply_to), files=files)
     except (ValueError, RuntimeError) as e:  # DiscordError is a RuntimeError
         sys.exit(str(e))
     print(f"sent {mid}")
@@ -200,6 +203,8 @@ def main() -> None:
     s = sub.add_parser("send", help="post one message to the configured channel")
     s.add_argument("text", nargs="?", help="message text (default: stdin)")
     s.add_argument("--reply-to", metavar="MESSAGE_ID", help="post as a Discord reply to this message id (#id or id)")
+    s.add_argument("--file", action="append", metavar="PATH",
+                   help="attach this file (pdf, image, anything; repeat for more, 10 MB in all); the text may then be empty")
     s.add_argument("--dry-run", action="store_true", help="print the text as it would be posted (mentions resolved); send nothing")
     s.set_defaults(fn=cmd_send)
 

@@ -44,7 +44,7 @@ discord-reader agent --dry-run              # what Claude would see now
 tail -f data/agent.log                      # every run: cursors, seconds, cost, result
 touch data/agent.paused                     # hold runs, keep polling (rm to resume)
 systemctl --user stop discord-reader-agent  # stop entirely
-discord-reader send "..." [--reply-to ID]   # post by hand (rate-limited)
+discord-reader send "..." [--reply-to ID] [--file PATH]...   # post by hand (rate-limited); --file attaches
 discord-reader transcript --last 30         # the archived chat
 discord-reader follow                       # stream bursts for a coordinator session
 discord-reader watch                        # keep the archive current over the Gateway (push, read-only)

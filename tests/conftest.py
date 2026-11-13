@@ -66,8 +66,10 @@ class FakeDiscord:
         return [{"id": u, "username": names[u][0], "global_name": names[u][1]}
                 for u in getattr(self, "reactors", {}).get((mid, emoji), [])]
 
-    def send(self, cid, text, reply_to=None):
+    def send(self, cid, text, reply_to=None, files=None):
         self.sent.append(text)
+        if files:
+            self.calls.append(("send_files", [f.name for f in files]))
         return self.add(ME, text)
 
     def react(self, cid, mid, emoji, remove=False):

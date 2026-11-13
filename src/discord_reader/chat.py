@@ -1,5 +1,6 @@
 """The chat-agent adapter for one Discord channel: `discord-reader agent` and `follow` run chat-agent on it."""
 
+from pathlib import Path
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -82,17 +83,33 @@ class DiscordChat(Chat):
             raise ValueError(f"too long for Discord ({len(text)} > 1950 characters)")
         return text
 
-    def send(self, text: str, reply_to: str | None = None) -> str:
-        text = self.outgoing(text)
+    def send(self, text: str, reply_to: str | None = None, files: list[str] | None = None) -> str:
+        """`files` (Discord only, beyond the Chat contract): paths posted as attachments; the text may then be empty."""
+        files = self.uploads(files or [])
+        text = self.outgoing(text) if text.strip() or not files else ""
         if reply_to is not None and not str(reply_to).isdigit():
             raise ValueError(f"reply-to wants a message id (digits), got {reply_to!r}")
         limit = self.c.agent.max_sends_per_hour if self.c.agent else 8
         n = sent_recently(self.c.db, self.c.channel, 3600, source="claude")
         if n >= limit:
             raise RuntimeError(f"rate limit: {n} messages sent to {self.label} in the last hour (max {limit})")
-        m = self.client.send(self.c.channel, text, reply_to=reply_to)
+        m = self.client.send(self.c.channel, text, reply_to=reply_to, **({"files": files} if files else {}))
         record_send(self.c.db, self.c.channel, text, m.get("id"), source="claude")
         return m.get("id")
+
+    @staticmethod
+    def uploads(paths: list[str]) -> list[Path]:
+        """Checked attachment paths: each an existing file; at most 10, together under Discord's 10 MB bot limit."""
+        files = [Path(p).expanduser() for p in paths]
+        for f in files:
+            if not f.is_file():
+                raise ValueError(f"no such file: {f}")
+        if len(files) > 10:
+            raise ValueError(f"Discord takes at most 10 attachments per message, got {len(files)}")
+        size = sum(f.stat().st_size for f in files)
+        if size > 10 * 1024 * 1024:
+            raise ValueError(f"attachments too big for Discord ({size / 1048576:.1f} MB > 10 MB)")
+        return files
 
     def react(self, msg_id: str, emoji: str, *, remove: bool = False) -> None:
         self.client.react(self.c.channel, str(msg_id), emoji, remove=remove)
