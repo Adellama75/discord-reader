@@ -412,3 +412,19 @@ def test_side_events_stay_in_their_channel(conf, fake):
     fake.incoming_react(m["id"], "👍", LEE)
     sync_reactions(conf, fake)
     assert other.side_events() == [] and len(main.side_events()) == 1
+
+
+def test_names_override_renames_mentions_and_reply_lines():
+    """Bug 23: [names] also renames someone where the archive baked their display name into text."""
+    from discord_reader.store import from_raw, transcript
+
+    def raw(mid, author, content, **extra):
+        return {"id": mid, "channel_id": CHANNEL, "author": author, "timestamp": "2026-11-03T20:36:00+00:00",
+                "content": content, **extra}
+
+    hx = {"id": "77", "username": "HumanXD"}
+    m = from_raw(raw("2", {"id": "9", "username": "eric"}, "hi <@77>", mentions=[hx],
+                     referenced_message={"author": hx, "content": "tracks"}))
+    out = transcript([m], {"77": "Aditya"}, aliases={"HumanXD": "Aditya"})
+    assert "@Aditya" in out and "replying to Aditya: tracks" in out and "HumanXD" not in out
+    assert "@HumanXD" in transcript([m], {})  # no override: as stored

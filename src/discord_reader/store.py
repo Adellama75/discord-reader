@@ -229,6 +229,19 @@ def authors(db: Path, channel: str) -> dict[str, str]:
         return dict(conn.execute("SELECT author_id, author FROM messages WHERE channel=? ORDER BY seq", (channel,)).fetchall())
 
 
+def renames(db: Path, names: dict[str, str]) -> dict[str, str]:
+    """Display names stored for the people [names] overrides -> their override, so `transcript` can
+    rename them where the archive baked a name into text (@mentions, the "replying to" line)."""
+    if not names or not db.exists():
+        return {}
+    marks = ",".join("?" * len(names))
+    with connect(db) as conn:
+        rows = conn.execute(f"SELECT DISTINCT author_id, author FROM messages WHERE author_id IN ({marks})"
+                            f" UNION SELECT DISTINCT reply_author_id, substr(reply_to, 1, instr(reply_to, ': ') - 1)"
+                            f" FROM messages WHERE reply_author_id IN ({marks})", (*names, *names)).fetchall()
+    return {old: names[uid] for uid, old in rows if old and old != names[uid]}
+
+
 def stored_ids_since(db: Path, channel: str, first: str) -> list[str]:
     """Stored message ids from snowflake `first` on (snowflakes are ordered by time)."""
     with connect(db) as conn:
@@ -259,20 +272,29 @@ def record_send(db: Path, channel: str, text: str, msg_id: str | None, source: s
 
 
 def transcript(msgs: list[Message], names: dict[str, str], tz: str = "Europe/London",
-               to_claude: Callable[[Message], bool] | None = None, ids: bool = False) -> str:
+               to_claude: Callable[[Message], bool] | None = None, ids: bool = False,
+               aliases: dict[str, str] | None = None) -> str:
     """`[Mon 20 Oct 17:36] kim: text` per message (`[Mon 20 Oct 17:36 #<id>]` with `ids`, for
     `send --reply-to`); continuation lines indented; files listed
     with their saved path (if downloaded) or URL. Messages `to_claude` picks (replies to the
-    agent's own posts) are marked `[to claude]`."""
+    agent's own posts) are marked `[to claude]`. `aliases` (see renames()) renames [names] people
+    where their stored display name is baked into the text."""
     zone = ZoneInfo(tz)
     out: list[str] = []
+    aliases = dict(aliases or {})
+    aliases.update({m.author: names[m.author_id] for m in msgs if m.author_id in names and m.author != names[m.author_id]})
+    rename = (re.compile("@(" + "|".join(map(re.escape, sorted(aliases, key=len, reverse=True))) + r")\b")
+              if aliases else None)
     for m in msgs:
         who = names.get(m.author_id, m.author)
         head = f"[{m.sent_at.astimezone(zone):%a %d %b %H:%M}{f' #{m.id}' if ids else ''}] {who}:"
         if to_claude and to_claude(m):
             head += " [to claude]"
         if m.reply_to:
-            head += f" (replying to {m.reply_to})"
+            reply = m.reply_to
+            if m.reply_author_id in names and ": " in reply:
+                reply = names[m.reply_author_id] + ": " + reply.split(": ", 1)[1]
+            head += f" (replying to {reply})"
         files = "".join(
             f" [file: {a['name']} -> {a['path']}]" if a.get("path") else f" [file: {a['name']} {a['url']}]"
             for a in m.attachments)
@@ -281,7 +303,8 @@ def transcript(msgs: list[Message], names: dict[str, str], tz: str = "Europe/Lon
             for emoji, uid, user in m.reactions:
                 by.setdefault(emoji.split(":")[0], []).append(names.get(uid, user))
             files += " [" + "; ".join(f"{e} {', '.join(u)}" for e, u in by.items()) + "]"
-        lines = ((m.content.strip() + files).strip() or "(empty)").split("\n")
+        content = rename.sub(lambda x: "@" + aliases[x.group(1)], m.content) if rename else m.content
+        lines = ((content.strip() + files).strip() or "(empty)").split("\n")
         out.append(f"{head} {lines[0]}")
         out.extend("    " + line for line in lines[1:])
     return "\n".join(out)

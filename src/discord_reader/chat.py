@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 from chatagent import Chat, Msg, core
 
 from . import config as cfg
-from .store import (Message, authors, delete_messages, last_reaction_seq, last_seq, message_by_id, messages_after, messages_before,
+from .store import (Message, authors, delete_messages, renames, last_reaction_seq, last_seq, message_by_id, messages_after, messages_before,
                     reactions_after, record_send, sent_recently, transcript, update_content)
 from .sync import sync, sync_reactions
 
@@ -53,7 +53,8 @@ class DiscordChat(Chat):
 
     def render(self, msgs: list[Msg], to_agent=None, ids: bool = False) -> str:
         flag = (lambda m: replies_to_bot(m, self.me, self.prefix)) if to_agent else None
-        return transcript([m.raw for m in msgs], self.c.names, self.c.timezone, flag, ids=ids)
+        return transcript([m.raw for m in msgs], self.c.names, self.c.timezone, flag, ids=ids,
+                          aliases=renames(self.c.db, self.c.names))
 
     def side_events(self) -> list[str]:
         """Reactions since the last call, one line each (they are rare and short, so they stream at once)."""

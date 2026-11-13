@@ -8,7 +8,7 @@ from chatagent import BUG_HELP
 
 from . import config as cfg
 from .discord import load_client
-from .store import last_seq, messages_after, messages_before, messages_since, transcript
+from .store import last_seq, messages_after, messages_before, messages_since, renames, transcript
 
 
 def _client(c: cfg.Config):
@@ -69,7 +69,7 @@ def cmd_transcript(c: cfg.Config, args) -> None:
         msgs = messages_before(c.db, c.channel, last_seq(c.db) + 1, args.last)
     else:
         msgs = messages_since(c.db, c.channel, datetime.now(timezone.utc) - timedelta(days=args.days))
-    print(transcript(msgs, c.names, c.timezone, flag, ids=True) or "No messages")
+    print(transcript(msgs, c.names, c.timezone, flag, ids=True, aliases=renames(c.db, c.names)) or "No messages")
 
 
 def _chat(c: cfg.Config):
