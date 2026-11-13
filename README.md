@@ -11,7 +11,8 @@ Discord REST poll (15 s) ─▶ data/messages.db ─▶ chat-agent (batch, promp
 
 - The archive keeps edits, deletions (of recent messages) and reactions; attachments up to 10 MB are saved
   under `data/attachments/` so Claude can Read screenshots and PDFs.
-- `<@id>` mentions and replies are rendered as names; a reply to one of the bot's posts counts as addressing it.
+- `<@id>` mentions and replies are rendered as names; `[names]` in config.toml renames a user everywhere
+  (posts, @mentions, "replying to" lines), old messages included; a reply to one of the bot's posts counts as addressing it.
 - The agent's behaviour (batching, prompt, chat style, coordinator `follow`) is chat-agent's, shared with
   [whatsapp-reader](https://github.com/Adellama75/whatsapp-reader).
 
