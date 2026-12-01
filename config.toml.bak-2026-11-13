@@ -1,0 +1,39 @@
+[discord]
+token_file = "~/.config/discord-reader/bot-token"
+channel = "1562575960350654486"
+label = "general"
+poll = 15
+timezone = "Europe/London"
+attachments_max_mb = 10
+
+[channels]
+"ai-safety-hackathon" = "1564652202587463780"
+
+[paths]
+data_dir = "/home/ada/dev/discord-agent/data"  # keep the existing archive and cursor
+
+[names]
+"1480799140530098236" = "Ada"
+
+[agent]
+repo = "umiyuikaiteitan/cmbc26"
+workdir = "~/dev/cmbc26"
+model = "claude-sonnet-5-5"
+debounce = 30
+max_wait = 300
+context = 40
+prefix = ""
+max_sends_per_hour = 8
+names = ["claude", "claube", "opus", "grok", "fable", "fable-chan", "bot", "yachiyo"]
+max_budget_usd = 1.0
+
+brief = """
+We are a student team competing in CAMBC 2026 (Cambridge Battlecode) with a Rust bot. `NOTES.md` is the
+running log of what was tried, `THREADS.md` the table of open requests, `bots/` the bots, `tools/` the
+scripts, `data/ladder` match data. The repo clone is the overnight working branch.
+"""
+[agent.github_users]
+"Ada" = "Adellama75"
+"yui" = "umiyuikaiteitan"
+"mia" = "mia-mat"
+"Kara" = "KaraKaraOsu"

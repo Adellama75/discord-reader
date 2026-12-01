@@ -47,7 +47,7 @@ touch data/agent.paused                     # hold runs, keep polling (rm to res
 systemctl --user stop discord-reader-agent  # stop entirely
 discord-reader send "..." [--reply-to ID] [--file PATH]...   # post by hand (rate-limited); --file attaches
 discord-reader transcript --last 30         # the archived chat
-discord-reader follow                       # stream bursts for a coordinator session
+discord-reader follow                       # stream bursts for a coordinator session (--once: exit after the next burst)
 discord-reader watch                        # keep the archive current over the Gateway (push, read-only)
 systemctl --user enable --now discord-reader-watch@NAME   # `watch` for ~/.config/discord-reader/NAME.toml
 ```
