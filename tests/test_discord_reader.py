@@ -449,3 +449,15 @@ def test_names_override_renames_mentions_and_reply_lines():
     out = transcript([m], {"77": "Aditya"}, aliases={"HumanXD": "Aditya"})
     assert "@Aditya" in out and "replying to Aditya: tracks" in out and "HumanXD" not in out
     assert "@HumanXD" in transcript([m], {})  # no override: as stored
+
+
+def test_a_channel_can_have_its_own_hourly_cap(conf, fake, monkeypatch):
+    monkeypatch.setattr(cli, "_client", lambda c: fake)
+    from dataclasses import replace
+
+    dm = cfg.pick(replace(conf, channels={"dm": "2000"}, sends_per_hour={"dm": 5}), "dm")
+    ns = lambda text: type("A", (), {"text": text, "reply_to": None})()
+    for i in range(5):  # the main channel's cap in this fixture is 2
+        cli.cmd_send(dm, ns(f"reply {i}"))
+    with pytest.raises(SystemExit, match="max 5"):
+        cli.cmd_send(dm, ns("one too many"))

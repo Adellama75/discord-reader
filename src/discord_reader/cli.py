@@ -157,7 +157,7 @@ def cmd_follow(c: cfg.Config, args) -> None:
     chat = DiscordChat(c, _client(c), c.agent.prefix if c.agent else "")
     # the services keep the main channel's archive current; a --channel follower fetches its own channel
     follow([chat], c.agent, agent_chat=chat, after=args.after, interval=args.interval, polls=args.polls,
-           fetch=args.sync or bool(c.flag), once=getattr(args, "once", False))
+           fetch=args.sync or bool(c.flag), once=getattr(args, "once", False), reader=getattr(args, "reader", "") or "")
 
 
 def cmd_agent(c: cfg.Config, args) -> None:
@@ -233,6 +233,7 @@ def main() -> None:
     f.add_argument("--interval", type=float, default=5, help="seconds between archive checks")
     f.add_argument("--sync", action="store_true", help="poll Discord too (when the service isn't running)")
     f.add_argument("--polls", type=int, help="stop after N checks (tests)")
+    f.add_argument("--as", dest="reader", metavar="NAME", help="follow under this name, with its own cursor: use one name per session when several follow the same chat")
     f.add_argument("--once", action="store_true", help="exit 0 after the next burst of new messages is printed; run it again for the one after (the cursor carries over)")
     f.set_defaults(fn=cmd_follow)
 

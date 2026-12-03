@@ -89,7 +89,7 @@ class DiscordChat(Chat):
         text = self.outgoing(text) if text.strip() or not files else ""
         if reply_to is not None and not str(reply_to).isdigit():
             raise ValueError(f"reply-to wants a message id (digits), got {reply_to!r}")
-        limit = self.c.agent.max_sends_per_hour if self.c.agent else 8
+        limit = self.c.sends_per_hour.get(self.label, self.c.agent.max_sends_per_hour if self.c.agent else 8)
         n = sent_recently(self.c.db, self.c.channel, 3600, source="claude")
         if n >= limit:
             raise RuntimeError(f"rate limit: {n} messages sent to {self.label} in the last hour (max {limit})")

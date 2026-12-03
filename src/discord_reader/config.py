@@ -19,6 +19,7 @@ class Config:
     names: dict[str, str] = field(default_factory=dict)  # user id -> display name override
     agent: Agent | None = None  # chat-agent settings ([agent])
     channels: dict[str, str] = field(default_factory=dict)  # [channels] label -> id: more channels one bot can follow
+    sends_per_hour: dict[str, int] = field(default_factory=dict)  # [sends_per_hour] label -> this channel's own hourly cap
     flag: str = ""  # "--channel <label> " when this config was picked with --channel (commands the agent runs carry it)
 
     @property
@@ -86,4 +87,5 @@ def load(path: Path) -> Config:
         names={str(k): v for k, v in raw.get("names", {}).items()},
         agent=Agent.from_dict(raw.get("agent")),
         channels={str(k): str(v) for k, v in raw.get("channels", {}).items()},
+        sends_per_hour={str(k): int(v) for k, v in raw.get("sends_per_hour", {}).items()},
     )
