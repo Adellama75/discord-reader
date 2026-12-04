@@ -150,14 +150,15 @@ def cmd_watch(c: cfg.Config, args) -> None:
 def cmd_follow(c: cfg.Config, args) -> None:
     """Stream each burst of new messages (and reactions) to stdout for a coordinator session; see
     chatagent.follow. Reads the archive the service keeps; polls Discord itself only with --sync."""
-    from chatagent import follow
+    from chatagent import follow, pipe_to
 
     from .chat import DiscordChat
 
     chat = DiscordChat(c, _client(c), c.agent.prefix if c.agent else "")
     # the services keep the main channel's archive current; a --channel follower fetches its own channel
     follow([chat], c.agent, agent_chat=chat, after=args.after, interval=args.interval, polls=args.polls,
-           fetch=args.sync or bool(c.flag), once=getattr(args, "once", False), reader=getattr(args, "reader", "") or "")
+           fetch=args.sync or bool(c.flag), once=getattr(args, "once", False), reader=getattr(args, "reader", "") or "",
+           deliver=pipe_to(args.to) if getattr(args, "to", None) else None)
 
 
 def cmd_agent(c: cfg.Config, args) -> None:
@@ -235,6 +236,7 @@ def main() -> None:
     f.add_argument("--polls", type=int, help="stop after N checks (tests)")
     f.add_argument("--as", dest="reader", metavar="NAME", help="follow under this name, with its own cursor: use one name per session when several follow the same chat")
     f.add_argument("--once", action="store_true", help="exit 0 after the next burst of new messages is printed; run it again for the one after (the cursor carries over)")
+    f.add_argument("--to", metavar="COMMAND", help="pipe each burst to this command's stdin instead of printing it, e.g. 'agent-dm send claude NAME': the follower can then run as a service, outside the session it feeds")
     f.set_defaults(fn=cmd_follow)
 
     a = sub.add_parser("agent", help="new messages -> Claude Code -> GitHub issues + replies")
